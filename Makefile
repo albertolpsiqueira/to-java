@@ -5,6 +5,7 @@ SERVER_DIR=backend-java
 .PHONY: all transpile transpile-client  transpile-server  docker-build-dev up-dev stop-dev 
 
 all: stop-dev up-dev
+
 # ...
 transpile-client:
 	cd $(CLIENT_DIR) && \

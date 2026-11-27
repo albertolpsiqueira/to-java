@@ -1,4 +1,4 @@
-version: "3.3"
+#version: "3.3"
 
 services:
   mongo:
@@ -19,7 +19,8 @@ services:
     volumes:
       - projectmongonest_data:/data/db
     networks:
-      - project_network_nest
+      #- project_network_nest
+      - project_network_java
 
   server:
     #build: ./backend
@@ -36,7 +37,8 @@ services:
       mongo:
         condition: service_healthy
     networks:
-      - project_network_nest
+      #- project_network_nest
+      - project_network_java
     
 
   client:
@@ -51,10 +53,12 @@ services:
     depends_on:
       - server
     networks:
-      - project_network_nest
+      #- project_network_nest
+      - project_network_java
 volumes:
   projectmongonest_data:
 
 networks:
-  project_network_nest:
+  #project_network_nest:
+  project_network_java:
     driver: bridge
