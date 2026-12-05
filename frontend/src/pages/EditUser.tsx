@@ -1,26 +1,30 @@
 import React, { useEffect, useState } from "react";
 import { Container, Typography, Paper, TextField, Button } from "@mui/material";
-import axios from "axios";
-import { baseURL } from "../api/user";
+import { api } from "../api/client";
 import { useNavigate, useParams } from "react-router-dom";
 
-interface User {
+interface UserForm {
   name: string;
   email: string;
+  password: string;
 }
 
 const EditUser: React.FC = () => {
-  const { email } = useParams();
-  const [form, setForm] = useState<User>({ name: "", email: email || "" });
+  const { id } = useParams();
+  const [form, setForm] = useState<UserForm>({
+    name: "",
+    email: "",
+    password: "",
+  });
   const navigate = useNavigate();
 
   useEffect(() => {
     const fetchUser = async () => {
-      const res = await axios.get(`${baseURL}/${email}`);
-      setForm(res.data);
+      const res = await api.get(`/${id}`);
+      setForm({ name: res.data.name, email: res.data.email, password: "" });
     };
     fetchUser();
-  }, [email]);
+  }, [id]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setForm({ ...form, [e.target.name]: e.target.value });
@@ -28,7 +32,7 @@ const EditUser: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    await axios.put(`${baseURL}/${email}`, form);
+    await api.put(`/${id}`, form);
     navigate("/");
   };
 
@@ -51,11 +55,24 @@ const EditUser: React.FC = () => {
           <TextField
             label="Email"
             name="email"
+            type="email"
             value={form.email}
             onChange={handleChange}
             fullWidth
             margin="normal"
             required
+          />
+          <TextField
+            label="Senha"
+            name="password"
+            type="password"
+            value={form.password}
+            onChange={handleChange}
+            fullWidth
+            margin="normal"
+            required
+            inputProps={{ minLength: 6 }}
+            helperText="Obrigatório para salvar (mínimo 6 caracteres)"
           />
           <Button type="submit" variant="contained" color="primary">
             Salvar

@@ -10,24 +10,34 @@ import {
 } from "@mui/material";
 import EditIcon from "@mui/icons-material/Edit";
 import DeleteIcon from "@mui/icons-material/Delete";
-import axios from "axios";
-import { baseURL } from "../api/user";
+import { api } from "../api/client";
 import { useNavigate } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
 
 interface User {
-  //_id: string;
   id: string;
   name: string;
   email: string;
 }
 
+interface UserForm {
+  name: string;
+  email: string;
+  password: string;
+}
+
 const Home: React.FC = () => {
   const [users, setUsers] = useState<User[]>([]);
-  const [form, setForm] = useState<Partial<User>>({ name: "", email: "" });
+  const [form, setForm] = useState<UserForm>({
+    name: "",
+    email: "",
+    password: "",
+  });
   const navigate = useNavigate();
+  const { logout } = useAuth();
 
   const fetchUsers = async () => {
-    const res = await axios.get(baseURL);
+    const res = await api.get("");
     setUsers(res.data);
   };
 
@@ -41,22 +51,38 @@ const Home: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    await axios.post(baseURL, form);
-    setForm({ name: "", email: "" });
+    await api.post("", form);
+    setForm({ name: "", email: "", password: "" });
     fetchUsers();
   };
 
   const handleDelete = async (id: string) => {
-    await axios.delete(`${baseURL}/${id}`);
+    await api.delete(`/${id}`);
     fetchUsers();
+  };
+
+  const handleLogout = () => {
+    logout();
+    navigate("/login");
   };
 
   return (
     <Container maxWidth="sm">
-      <Typography variant="h4" sx={{ mt: 4, mb: 2 }}>
-        Usuários
-      </Typography>
+      <Box
+        display="flex"
+        alignItems="center"
+        justifyContent="space-between"
+        sx={{ mt: 4, mb: 2 }}
+      >
+        <Typography variant="h4">Usuários</Typography>
+        <Button variant="outlined" color="secondary" onClick={handleLogout}>
+          Sair
+        </Button>
+      </Box>
       <Paper sx={{ p: 2, mb: 4 }}>
+        <Typography variant="h6" sx={{ mb: 2 }}>
+          Novo Usuário
+        </Typography>
         <form onSubmit={handleSubmit}>
           <TextField
             label="Nome"
@@ -70,11 +96,24 @@ const Home: React.FC = () => {
           <TextField
             label="Email"
             name="email"
+            type="email"
             value={form.email}
             onChange={handleChange}
             fullWidth
             margin="normal"
             required
+          />
+          <TextField
+            label="Senha"
+            name="password"
+            type="password"
+            value={form.password}
+            onChange={handleChange}
+            fullWidth
+            margin="normal"
+            required
+            inputProps={{ minLength: 6 }}
+            helperText="A senha deve ter no mínimo 6 caracteres"
           />
           <Button type="submit" variant="contained" color="primary">
             Salvar
@@ -98,21 +137,12 @@ const Home: React.FC = () => {
               <Typography color="text.secondary">{user.email}</Typography>
             </Box>
             <Box>
-              {/* <IconButton
-                color="primary"
-                onClick={() => navigate(`/edit/${user._id}`)}
-              >
-                <EditIcon />
-              </IconButton> */}
-               <IconButton
+              <IconButton
                 color="primary"
                 onClick={() => navigate(`/edit/${user.id}`)}
               >
                 <EditIcon />
               </IconButton>
-              {/* <IconButton color="error" onClick={() => handleDelete(user._id)}>
-                <DeleteIcon />
-              </IconButton> */}
               <IconButton color="error" onClick={() => handleDelete(user.id)}>
                 <DeleteIcon />
               </IconButton>
