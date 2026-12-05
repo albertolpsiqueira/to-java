@@ -4,63 +4,91 @@ import com.davidsantecnologia.backendjava.dtos.UserRequestDTO;
 import com.davidsantecnologia.backendjava.dtos.UserResponseDTO;
 import com.davidsantecnologia.backendjava.entities.UserEntity;
 import com.davidsantecnologia.backendjava.exceptions.DuplicateEmailException;
+import com.davidsantecnologia.backendjava.exceptions.ResourceNotFoundException;
 import com.davidsantecnologia.backendjava.repositories.UserRepository;
-import org.springframework.http.HttpStatus;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
-import java.util.Optional;
 import java.util.stream.Collectors;
 
 @Service
+@RequiredArgsConstructor
 public class UserService {
 
     private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
 
-    public UserService(UserRepository userRepository) {
-        this.userRepository = userRepository;
+    private void checkEmailUniqueness(String email) {
+        userRepository.findByEmail(email).ifPresent(existingUser -> {
+            throw new DuplicateEmailException("O email '" + email + "' já está sendo usado em outro cadastro.");
+        });
     }
 
-    private void checkEmailUniqueness(String email){
-        Optional<UserEntity> existingUser = userRepository.findByEmail(email);
-        if (existingUser.isPresent()){
-            throw new DuplicateEmailException("O email '"+email+"' já está sendo usado em outro cadastro.");
-        }
-    }
+    public UserResponseDTO create(UserRequestDTO userRequestDTO) {
+        checkEmailUniqueness(userRequestDTO.email());
 
-    public UserResponseDTO create(UserRequestDTO userRequestDTO){
         UserEntity userEntity = new UserEntity();
         userEntity.setName(userRequestDTO.name());
         userEntity.setEmail(userRequestDTO.email());
-        UserEntity userEntitySaved = userRepository.save(userEntity);
-        return new UserResponseDTO(userEntitySaved.getId(), userEntitySaved.getName(), userEntitySaved.getEmail());
+        userEntity.setPassword(passwordEncoder.encode(userRequestDTO.password()));
+
+        return toResponse(userRepository.save(userEntity));
     }
 
-    public List<UserResponseDTO> findAll(){
-        List<UserEntity> userEntityList = userRepository.findAll();
-        return userEntityList.stream().map(userEntity -> new UserResponseDTO(userEntity.getId(), userEntity.getName(), userEntity.getEmail())).collect(Collectors.toList());
+    public List<UserResponseDTO> findAll() {
+        return userRepository.findAll().stream()
+                .map(this::toResponse)
+                .collect(Collectors.toList());
     }
 
-    public UserResponseDTO findOne(String id){
-        UserEntity userEntity = userRepository.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuário com ID: "+id+" não encontrado"));
-        return new UserResponseDTO(userEntity.getId(), userEntity.getName(), userEntity.getEmail());
+    public UserResponseDTO findOne(String id) {
+        UserEntity userEntity = userRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Usuário com ID " + id + " não encontrado"));
+        return toResponse(userEntity);
     }
 
-    public UserResponseDTO update(UserRequestDTO userRequestDTO, String id){
-        UserEntity userToUpdate = userRepository.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuário com ID "+id+" não encontrado"));
+    public UserResponseDTO findByEmail(String email) {
+        UserEntity userEntity = userRepository.findByEmail(email)
+                .orElseThrow(() -> new ResourceNotFoundException("Email não encontrado: " + email));
+        return toResponse(userEntity);
+    }
+
+    public UserResponseDTO update(UserRequestDTO userRequestDTO, String id) {
+        UserEntity userToUpdate = userRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Usuário com ID " + id + " não encontrado"));
+
+        if (!userToUpdate.getEmail().equals(userRequestDTO.email())) {
+            checkEmailUniqueness(userRequestDTO.email());
+        }
+
         userToUpdate.setName(userRequestDTO.name());
         userToUpdate.setEmail(userRequestDTO.email());
-        UserEntity userUpdated = userRepository.save(userToUpdate);
-        return new UserResponseDTO(userUpdated.getId(), userUpdated.getName(), userUpdated.getEmail());
+
+        if (userRequestDTO.password() != null && !userRequestDTO.password().isBlank()) {
+            userToUpdate.setPassword(passwordEncoder.encode(userRequestDTO.password()));
+        }
+
+        return toResponse(userRepository.save(userToUpdate));
     }
 
-    public void remove(String id){
-        if (!userRepository.existsById(id)){
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuário com ID: "+id+" não encontrado");
+    public void remove(String id) {
+        if (!userRepository.existsById(id)) {
+            throw new ResourceNotFoundException("Usuário com ID " + id + " não encontrado");
         }
         userRepository.deleteById(id);
     }
 
+    public void removeByEmail(String email) {
+        if (userRepository.findByEmail(email).isEmpty()) {
+            throw new ResourceNotFoundException("Email não encontrado: " + email);
+        }
+        userRepository.removeByEmail(email);
+    }
+
+    private UserResponseDTO toResponse(UserEntity userEntity) {
+        return new UserResponseDTO(userEntity.getId(), userEntity.getName(), userEntity.getEmail());
+    }
 }
 
